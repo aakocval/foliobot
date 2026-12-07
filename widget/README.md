@@ -55,10 +55,10 @@ What visitors see when they open the chat (the header, the first message, and th
 | --- | --- | --- |
 | `title` | Header of the chat panel | `"Ask about <name>"` |
 | `greeting` | First bot message, shown when the chat opens | A short hello that names you. Set `""` for no greeting, so the chat opens on the suggestions |
-| `suggestions` | Quick-question links under the greeting. They disappear once the visitor sends a message | No suggestions |
+| `suggestions` | Quick-question links under the greeting. They disappear once the visitor sends a message, unless [`followUps`](#config) is on | No suggestions |
 | `declineMessage` | Reply to questions the bot can't answer | A generic "I can only answer questions about..." |
 
-Only the first three suggestions are shown. To show more or fewer, pass `maxSuggestions` (see [Config](#config)).
+Only three suggestions are shown at once. To show more or fewer, pass `maxSuggestions`. With `followUps: true`, suggestions not yet asked come back after each reply, so list more than three (see [Config](#config)).
 
 **Make every suggestion answerable.** A suggestion is sent as if the visitor typed it, so it needs an answer in your profile. Suggestions about projects, skills, contact details or "who is..." work out of the box. For anything else, add an entry to `faqs` whose `q` is the suggestion text, word for word:
 
@@ -108,8 +108,11 @@ You do not need to copy files or run a server. [jsDelivr](https://www.jsdelivr.c
 | --- | --- | --- |
 | `title` | `'Chat'` | Panel header text |
 | `greeting` | `'Hi! How can I help?'` | First bot message, shown when the panel first opens. `''` shows no greeting |
-| `suggestions` | `[]` | Quick-question links, shown until the first message is sent |
-| `maxSuggestions` | `3` | How many of `suggestions` are shown; extras are ignored |
+| `suggestions` | `[]` | Quick-question links, shown until the first message is sent (see `followUps`) |
+| `maxSuggestions` | `3` | How many of `suggestions` are shown at once |
+| `followUps` | `false` | After each reply, show the suggestions not yet asked, until none are left |
+| `readAloud` | `false` | Add a speaker button that reads replies aloud. See [Read aloud](#read-aloud) |
+| `voiceInput` | `false` | Add a mic button that types what the visitor says. See [Voice input](#voice-input) |
 | `maxHeight` | `400` | Max height of the open panel in px. It grows with the conversation up to this, then scrolls |
 | `placeholder` | `'Type your question...'` | Input placeholder |
 | `theme` | `'auto'` | `'auto'` follows the visitor's light/dark system setting, `'light'` or `'dark'` fixes it, and `'custom'` uses `colors`. If you set `colors` and leave `theme` out, it is `'custom'`. See [Theming](#theming) |
@@ -131,6 +134,27 @@ You do not need to copy files or run a server. [jsDelivr](https://www.jsdelivr.c
 If both `respond` and `endpoint` are set, `respond` wins.
 
 Methods: `FolioBot.init(config)`, `.open()`, `.close()`, `.setTheme(theme, colors)`, `.destroy()`.
+
+### Read aloud
+
+With `readAloud: true` the header gets a speaker button. It uses the browser's built-in speech (`speechSynthesis`), so there is no API key, backend or fee.
+
+- It is off until the visitor presses it, and the choice is not stored.
+- Switching it on reads the latest reply, then each new one. Switching it off or closing the chat stops it.
+- URLs and email addresses are read as "link in the chat".
+- The button is not shown in browsers without speech support. Voices and their quality depend on the visitor's device and browser.
+- Some browser voices are online services, which receive the text being read.
+
+### Voice input
+
+With `voiceInput: true` a mic button appears next to the input. It uses the browser's built-in speech recognition, so there is no API key, backend or fee.
+
+- The mic starts only when the visitor presses it, and the browser asks for permission.
+- Hold it to listen until release, or tap it to leave it on. A tapped mic stops after 4 seconds of quiet. The keyboard (Enter or Space) works like a tap.
+- What is heard goes into the input box. Nothing is sent until the visitor presses Send, so a misheard word can be fixed.
+- The mic also switches off on a second tap, send, typing, closing the chat, hiding the tab, or after 20 seconds.
+- The widget does not record or store audio. **Some browsers send it to their own online speech service**, and the chat says so while listening. If your site has a privacy notice, mention it there.
+- The button is not shown in browsers without speech recognition, such as Firefox. It needs HTTPS or `localhost`.
 
 ### Theming
 

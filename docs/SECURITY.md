@@ -27,6 +27,9 @@ Trust boundaries: the **host page** (embeds the widget), the **visitor** (untrus
 | Host pages forced to weaken their CSP | CSS is a single `<style>` element that accepts a nonce (`styleNonce`), so a page does not need `style-src 'unsafe-inline'`. |
 | Host page styles or scripts interfering | Shadow DOM isolates styles. (It does not isolate JavaScript: the host page can always reach the widget's open shadow root.) |
 | Visitor data persisting | Conversation state lives in memory only. No cookies, no `localStorage`. |
+| Visitor audio leaving the browser through voice input | Off unless the host enables it. The mic starts only on a press, behind the browser's permission prompt, and stops on release (if held), quiet (if tapped), send, typing, close, hidden tab or after 20 seconds. Some browsers send audio to their own speech service; the widget says so while listening but cannot control what that service does. |
+| Misheard or unwanted speech being submitted | Recognised text only fills the input box, capped at `maxLength`. The visitor has to send it. |
+| Reply text leaving the browser through speech | Read aloud is off unless the host enables it and the visitor switches it on. Only bot replies are spoken, but some browser voices are online services that receive that text. |
 | Oversized input | `maxLength` (default 200 characters) on the input and on what is sent. |
 | Tampered widget on a consumer site | Consumers should load the widget pinned to an exact commit with `integrity` (SRI) hashes. The author's portfolio does this. |
 | Link hijacking from bot text | Generated links use `rel="noopener noreferrer"` and only `http(s)` URLs or `mailto:` are created. The schema rejects `javascript:` and `data:` URLs in profile links. An optional `allowLink(href)` hook lets the host keep unapproved links as plain text. It is off by default. |

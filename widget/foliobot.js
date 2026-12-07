@@ -33,7 +33,9 @@
         title: 'Chat',
         greeting: 'Hi! How can I help?', // first bot message; '' shows none
         suggestions: [],
-        maxSuggestions: 3,            // quick-question links shown; extras in `suggestions` are ignored
+        maxSuggestions: 3,            // quick-question links shown at once
+        followUps: false,             // true shows unasked `suggestions` again after each reply
+        readAloud: false,             // true adds a speaker button; replies are read with the browser's own voice once the visitor turns it on
         maxHeight: 400,               // px cap for the open panel; it grows with the chat up to this, then scrolls
         placeholder: 'Type your question...',
         launcherLabel: 'Open chat',
@@ -50,6 +52,7 @@
         errorMessage: 'Sorry, something went wrong. Please try again in a moment.',
         styleNonce: null,             // CSP nonce for the widget's <style> element, for pages without style-src 'unsafe-inline'
         allowLink: null,              // function (href) -> false to show that link as plain text instead
+        voiceInput: false,            // true adds a mic button that types what the visitor says, using the browser's own speech recognition
         respond: null,
         endpoint: null
     };
@@ -96,7 +99,7 @@
         // Two-tone focus ring (white inside, dark outside) so it is visible on light and dark host pages.
         '.fb-launcher:focus-visible { outline: none; color: ' + ACCENT + '; }',
         '.fb-launcher:focus-visible::before { border-color: ' + ACCENT + '; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1d1d1f; }',
-        '.fb-btn:focus-visible, .fb-chip:focus-visible, .fb-input:focus-visible, .fb-send:focus-visible { outline: 2px solid var(--_fg); outline-offset: 2px; }',
+        '.fb-btn:focus-visible, .fb-chip:focus-visible, .fb-input:focus-visible, .fb-mic:focus-visible, .fb-send:focus-visible { outline: 2px solid var(--_fg); outline-offset: 2px; }',
 
         '.fb-panel { position: fixed; width: 320px; max-width: calc(100vw - 32px); display: flex; flex-direction: column; background: var(--_bg); border: 1px solid ' + tint(12) + '; border-radius: 12px; box-shadow: 0 8px 24px var(--_t-shadow); overflow: hidden; opacity: 0; transform: translateY(8px); pointer-events: none; visibility: hidden; transition: opacity .15s ease, transform .15s ease, visibility 0s linear .15s; }',
         '.fb-panel.is-open { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition-delay: 0s; }',
@@ -106,6 +109,8 @@
         '.fb-btn { border: 0; background: transparent; color: ' + tint(70) + '; width: 28px; height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center; cursor: var(--fb-cursor, pointer); }',
         '.fb-btn:hover { color: var(--_fg); background: ' + tint(10) + '; }',
         '.fb-btn svg { width: 16px; height: 16px; }',
+        '.fb-btn[aria-pressed="true"] { color: var(--_fg); background: ' + tint(10) + '; }',
+        '.fb-actions { display: flex; gap: 2px; }',
 
         // scrollbar-color keeps the scrollbar matching custom colours, which color-scheme can't know.
         '.fb-log { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 8px; overscroll-behavior: contain; scrollbar-color: ' + tint(30) + ' transparent; }',
@@ -133,6 +138,15 @@
         '.fb-send { border: 1px solid ' + tint(25) + '; background: transparent; color: ' + tint(85) + '; font: inherit; font-size: 13px; padding: 0 12px; border-radius: 8px; cursor: var(--fb-cursor, pointer); transition: border-color .2s ease, color .2s ease; }',
         '.fb-send:hover:not([aria-disabled="true"]) { color: var(--_fg); border-color: ' + ACCENT + '; }',
         '.fb-send[aria-disabled="true"] { opacity: .5; }',
+        '.fb-mic { flex: none; width: 36px; padding: 0; border: 1px solid ' + tint(25) + '; border-radius: 8px; background: transparent; color: ' + tint(85) + '; display: flex; align-items: center; justify-content: center; cursor: var(--fb-cursor, pointer); }',
+        '.fb-mic { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }',
+        '.fb-mic svg { width: 16px; height: 16px; pointer-events: none; }',
+        '.fb-mic:hover:not([aria-disabled="true"]) { color: var(--_fg); border-color: ' + ACCENT + '; }',
+        '.fb-mic[aria-pressed="true"] { color: var(--_fg); border-color: ' + ACCENT + '; background: ' + tint(16) + '; }',
+        '.fb-mic[aria-disabled="true"] { opacity: .5; }',
+        // Voice input status. It stays in the page while empty so screen readers hear changes.
+        '.fb-note { margin: 0; font-size: 12px; color: ' + tint(65) + '; }',
+        '.fb-note:not(:empty) { padding: 8px 14px 0; }',
         // Text for screen readers only (the typing indicator).
         '.fb-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }',
 
@@ -143,6 +157,29 @@
     // works on pages that enforce Trusted Types.
     var ICON_CHAT = ['M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z'];
     var ICON_CLOSE = ['M6 6l12 12M18 6L6 18'];
+    var ICON_SOUND_OFF = ['M11 5L6 9H3v6h3l5 4z', 'M16 9l5 6M21 9l-5 6'];
+    var ICON_SOUND_ON = ['M11 5L6 9H3v6h3l5 4z', 'M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13'];
+
+    var ICON_MIC = ['M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z', 'M5 11a7 7 0 0 0 14 0M12 18v3'];
+
+    var LISTEN_LIMIT = 20000; // ms; the mic is never left on longer than this
+    var HOLD_AFTER = 500;     // ms; a press at least this long is hold-to-talk, a shorter one is a tap
+    var QUIET_LIMIT = 4000;   // ms without new words before a tapped (not held) mic stops
+    var NOTE_LISTENING = 'Listening. Your browser may send the audio to its speech service.';
+    var NOTE_BLOCKED = 'Microphone access is blocked. You can type your question instead.';
+    var NOTE_SILENT = "I didn't hear anything. Tap the mic to try again.";
+    var NOTE_FAILED = "Voice input isn't working here. You can type your question instead.";
+
+    // Longest piece of text spoken as one utterance. Some browser voices stop partway
+    // through a long one, so replies are queued as several short ones.
+    var SPEECH_CHUNK = 160;
+
+    // Matches URLs and emails. A new object each time, because a /g regex keeps state.
+    // Every quantifier before a fixed character is bounded, so a long run of letters with no
+    // "@" stays linear instead of backtracking quadratically (and freezing the page).
+    function linkPattern() {
+        return /(https?:\/\/[^\s]*[^\s.,;:!?)]|[\w.+-]{1,64}@[\w-]{1,63}\.[\w.-]{0,190}\w)/g;
+    }
 
     var state = null; // set by init(), cleared by destroy()
 
@@ -177,10 +214,8 @@
 
     // Turns plain text into DOM nodes, making URLs and emails clickable.
     // We build nodes instead of using innerHTML, so message text can never inject markup.
-    // Every quantifier before a fixed character is bounded, so a long run of letters with no
-    // "@" stays linear instead of backtracking quadratically (and freezing the page).
     function renderText(container, text, allowLink) {
-        var pattern = /(https?:\/\/[^\s]*[^\s.,;:!?)]|[\w.+-]{1,64}@[\w-]{1,63}\.[\w.-]{0,190}\w)/g;
+        var pattern = linkPattern();
         var last = 0;
         var match;
         while ((match = pattern.exec(text)) !== null) {
@@ -196,6 +231,32 @@
             last = match.index + match[0].length;
         }
         if (last < text.length) container.appendChild(document.createTextNode(text.slice(last)));
+    }
+
+    // A reply as a list of short pieces to speak. Addresses are not worth hearing letter by
+    // letter, and the separators the answers use are read as pauses.
+    function speechChunks(text) {
+        var chunks = [];
+        text.replace(linkPattern(), 'link in the chat')
+            .replace(/ [-·] /g, ', ')
+            .replace(/([.!?;]) /g, '$1\n')
+            .split('\n')
+            .forEach(function (line) {
+                var rest = line.trim();
+                while (rest.length > SPEECH_CHUNK) {
+                    var cut = rest.lastIndexOf(' ', SPEECH_CHUNK);
+                    if (cut < 1) cut = SPEECH_CHUNK;
+                    chunks.push(rest.slice(0, cut));
+                    rest = rest.slice(cut).trim();
+                }
+                if (rest) chunks.push(rest);
+            });
+        return chunks;
+    }
+
+    // "How can I contact you?" and "how can i contact you" count as the same question.
+    function questionKey(text) {
+        return String(text).toLowerCase().replace(/[\s.,!?]/g, '');
     }
 
     // Applies the `colors` option ({ background, text, accent }) to `node` as --_cfg-*, the
@@ -326,7 +387,22 @@
         var closeBtn = el('button', 'fb-btn', { type: 'button', 'aria-label': 'Close chat' });
         setIcon(closeBtn, ICON_CLOSE);
         header.appendChild(title);
-        header.appendChild(closeBtn);
+        var actions = el('div', 'fb-actions');
+        // Offered only where the browser can speak. Speech is free and needs no backend.
+        var synth = global.speechSynthesis;
+        var speakBtn = null;
+        if (cfg.readAloud && synth && typeof global.SpeechSynthesisUtterance === 'function') {
+            speakBtn = el('button', 'fb-btn fb-speak', {
+                type: 'button',
+                'aria-label': 'Read replies aloud',
+                'aria-pressed': 'false',
+                title: 'Read replies aloud'
+            });
+            setIcon(speakBtn, ICON_SOUND_OFF);
+            actions.appendChild(speakBtn);
+        }
+        actions.appendChild(closeBtn);
+        header.appendChild(actions);
 
         // role="log" + aria-live makes screen readers announce new messages.
         var log = el('div', 'fb-log', { role: 'log', 'aria-live': 'polite' });
@@ -343,11 +419,27 @@
         var send = el('button', 'fb-send', { type: 'submit' });
         send.textContent = 'Send';
         form.appendChild(input);
+        // Offered only where the browser can recognise speech (Firefox, for one, cannot).
+        var Recognition = global.SpeechRecognition || global.webkitSpeechRecognition;
+        var micBtn = null;
+        var note = null;
+        if (cfg.voiceInput && typeof Recognition === 'function') {
+            micBtn = el('button', 'fb-mic', {
+                type: 'button',
+                'aria-label': 'Speak your question',
+                'aria-pressed': 'false',
+                title: 'Tap, or hold while you speak'
+            });
+            setIcon(micBtn, ICON_MIC);
+            form.appendChild(micBtn);
+            note = el('p', 'fb-note', { role: 'status' });
+        }
         form.appendChild(send);
 
         panel.appendChild(header);
         panel.appendChild(log);
         panel.appendChild(chips);
+        if (note) panel.appendChild(note);
         panel.appendChild(form);
         wrap.appendChild(panel);
         wrap.appendChild(launcher);
@@ -356,8 +448,107 @@
         var history = [];   // [{ role: 'user' | 'assistant', content }] - kept in memory only, never stored
         var pending = false;
         var greeted = false;
+        var asked = [];        // questionKey() of everything asked, so follow-ups don't repeat
+        var lastReply = '';    // what the speaker button reads when it is switched on
+        var speechOn = false;  // off until the visitor asks for it; never stored
+        var speaking = false;  // true once we have queued speech that may need cancelling
+
+        // cancel() silences the whole page, so only call it when the speech may be ours.
+        function stopSpeaking() {
+            if (!speaking) return;
+            speaking = false;
+            synth.cancel();
+        }
+
+        function speak(text) {
+            stopSpeaking();
+            var lang = document.documentElement && document.documentElement.lang;
+            speechChunks(text).forEach(function (chunk) {
+                var utterance = new global.SpeechSynthesisUtterance(chunk);
+                if (lang) utterance.lang = lang;
+                speaking = true;
+                synth.speak(utterance);
+            });
+        }
+
+        var recognition = null; // the recogniser while the mic is on, otherwise null
+        var listenTimer = null;
+        var quietTimer = null;
+        var pressedAt = null;   // when a press that switched the mic on began, until it is released
+
+        function clearMicTimers() {
+            clearTimeout(listenTimer);
+            clearTimeout(quietTimer);
+        }
+
+        // A tapped mic stops once the speaker goes quiet; a held one waits for the release.
+        function waitForQuiet() {
+            clearTimeout(quietTimer);
+            var current = recognition;
+            if (current && pressedAt === null) quietTimer = setTimeout(function () { current.stop(); }, QUIET_LIMIT);
+        }
+
+        function showMic(listening, message) {
+            if (!micBtn) return;
+            micBtn.setAttribute('aria-pressed', listening ? 'true' : 'false');
+            note.textContent = message;
+        }
+
+        // Drops whatever is being heard. Late events from this recogniser are then ignored.
+        function cancelListening() {
+            var current = recognition;
+            recognition = null;
+            pressedAt = null;
+            clearMicTimers();
+            showMic(false, '');
+            if (current) current.abort();
+        }
+
+        // The words go into the input box and are not sent, so a misheard name can be fixed.
+        function startListening() {
+            stopSpeaking(); // or the mic would hear the bot
+            var current = new Recognition();
+            var typed = input.value.trim();
+            var problem = '';
+            var lang = document.documentElement && document.documentElement.lang;
+            if (lang) current.lang = lang;
+            current.interimResults = true;
+            current.continuous = true; // a pause must not cut off someone still holding the mic
+            current.onresult = function (e) {
+                if (current !== recognition) return;
+                var heard = '';
+                for (var i = 0; i < e.results.length; i++) heard += e.results[i][0].transcript;
+                input.value = (typed ? typed + ' ' + heard.trim() : heard.trim()).slice(0, cfg.maxLength);
+                waitForQuiet();
+            };
+            current.onerror = function (e) {
+                if (e.error === 'not-allowed' || e.error === 'service-not-allowed') problem = NOTE_BLOCKED;
+                else if (e.error === 'no-speech') problem = NOTE_SILENT;
+                else if (e.error !== 'aborted') problem = NOTE_FAILED;
+            };
+            current.onend = function () {
+                if (current !== recognition) return;
+                recognition = null;
+                clearMicTimers();
+                showMic(false, problem);
+                // Focusing the input would open a phone's keyboard over the chat, so when there
+                // is something to send, focus goes to Send.
+                if (isOpen()) (input.value && !problem ? send : input).focus();
+            };
+            recognition = current;
+            showMic(true, NOTE_LISTENING);
+            try {
+                current.start();
+                listenTimer = setTimeout(function () { current.stop(); }, LISTEN_LIMIT);
+                waitForQuiet();
+            } catch (e) {
+                recognition = null;
+                showMic(false, NOTE_FAILED);
+            }
+        }
 
         function addMessage(role, text) {
+            if (role !== 'user') lastReply = text;
             var bubble = el('div', 'fb-msg fb-msg--' + (role === 'user' ? 'user' : 'bot'));
             renderText(bubble, text, cfg.allowLink);
             log.appendChild(bubble);
@@ -384,6 +575,7 @@
             // Not `disabled`: a disabled control drops keyboard and screen-reader focus (and Esc
             // stops reaching the widget). ask() ignores submits while pending anyway.
             send.setAttribute('aria-disabled', value ? 'true' : 'false');
+            if (micBtn) micBtn.setAttribute('aria-disabled', value ? 'true' : 'false');
             input.readOnly = value;
             input.setAttribute('aria-busy', value ? 'true' : 'false');
             if (!value && isOpen()) input.focus();
@@ -392,7 +584,11 @@
         function ask(rawText) {
             var text = String(rawText || '').trim().slice(0, cfg.maxLength);
             if (!text || pending) return;
-            chips.style.display = 'none'; // suggestions are only for the first question
+            chips.style.display = 'none'; // hidden while waiting; showSuggestions() may bring them back
+            stopSpeaking();
+            cancelListening();
+            var key = questionKey(text);
+            asked.push(key);
             addMessage('user', text);
             var userTurn = { role: 'user', content: text };
             history.push(userTurn);
@@ -414,28 +610,46 @@
                 return cfg.errorMessage;
             }).then(function (answer) {
                 if (typing.parentNode) typing.parentNode.removeChild(typing);
-                addMessage('assistant', answer);
+                var bubble = addMessage('assistant', answer);
                 if (failed) {
                     // The apology is not something the assistant said, so it stays out of the
                     // history; the unanswered question goes too, so the roles keep alternating
                     // and a retry starts clean.
                     var index = history.lastIndexOf(userTurn);
                     if (index !== -1) history.splice(index, 1);
+                    asked.splice(asked.lastIndexOf(key), 1); // unanswered, so offer it again
                 } else {
                     history.push({ role: 'assistant', content: answer });
                 }
+                if (cfg.followUps) {
+                    showSuggestions();
+                    // Suggestions take room from the log. An answer too tall for what is left
+                    // is shown from its first line rather than its last.
+                    if (bubble.offsetHeight > log.clientHeight) {
+                        log.scrollTop += bubble.getBoundingClientRect().top - log.getBoundingClientRect().top - 8;
+                    }
+                }
                 setPending(false);
+                if (speechOn && isOpen()) speak(answer);
             });
         }
 
-        var suggestions = cfg.suggestions.slice(0, cfg.maxSuggestions);
-        suggestions.forEach(function (label) {
-            var chip = el('button', 'fb-chip', { type: 'button' });
-            chip.textContent = label;
-            chip.addEventListener('click', function () { ask(label); });
-            chips.appendChild(chip);
-        });
-        if (!suggestions.length) chips.style.display = 'none';
+        function showSuggestions() {
+            while (chips.firstChild) chips.removeChild(chips.firstChild);
+            var next = cfg.suggestions.filter(function (label) {
+                return asked.indexOf(questionKey(label)) === -1;
+            }).slice(0, cfg.maxSuggestions);
+            next.forEach(function (label) {
+                var chip = el('button', 'fb-chip', { type: 'button' });
+                chip.textContent = label;
+                // The chip is about to disappear, so move focus first or Esc stops working.
+                chip.addEventListener('click', function () { input.focus(); ask(label); });
+                chips.appendChild(chip);
+            });
+            chips.style.display = next.length ? '' : 'none';
+            log.scrollTop = log.scrollHeight; // the log shrinks when suggestions appear
+        }
+        showSuggestions();
 
         function open() {
             panel.classList.add('is-open');
@@ -451,6 +665,8 @@
         }
 
         function close() {
+            stopSpeaking();
+            cancelListening();
             panel.classList.remove('is-open');
             launcher.setAttribute('aria-expanded', 'false');
             setIcon(launcher, ICON_CHAT);
@@ -462,17 +678,75 @@
         launcher.addEventListener('click', function () { if (isOpen()) close(); else open(); });
         closeBtn.addEventListener('click', function () { close(); launcher.focus(); });
         form.addEventListener('submit', function (e) { e.preventDefault(); ask(input.value); });
+        if (speakBtn) {
+            speakBtn.addEventListener('click', function () {
+                speechOn = !speechOn;
+                speakBtn.setAttribute('aria-pressed', speechOn ? 'true' : 'false');
+                setIcon(speakBtn, speechOn ? ICON_SOUND_ON : ICON_SOUND_OFF);
+                if (speechOn) cancelListening();
+                // Speaking straight from the click also satisfies browsers (iOS Safari) that
+                // only allow speech after a tap.
+                if (speechOn) speak(lastReply); else stopSpeaking();
+            });
+        }
+        if (micBtn) {
+            var pointerPressed = false; // the next mouse or touch click was already handled
+            var toggleMic = function () {
+                if (recognition) recognition.stop(); // keeps what was heard; onend tidies up
+                else if (!pending) startListening();
+            };
+            var release = function () {
+                if (pressedAt === null) return;
+                var held = Date.now() - pressedAt >= HOLD_AFTER;
+                pressedAt = null;
+                if (!recognition) return;
+                if (held) recognition.stop(); else waitForQuiet();
+            };
+            micBtn.addEventListener('pointerdown', function (e) {
+                if (e.button !== 0) return;
+                pointerPressed = true;
+                // Keeps the release coming to this button even if the finger slides off it.
+                if (micBtn.setPointerCapture) micBtn.setPointerCapture(e.pointerId);
+                if (!recognition && !pending) pressedAt = Date.now();
+                toggleMic();
+            });
+            micBtn.addEventListener('pointerup', release);
+            micBtn.addEventListener('pointercancel', release);
+            micBtn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+            // Keyboards and screen readers click without a pointer (detail 0): tap behaviour.
+            micBtn.addEventListener('click', function (e) {
+                if (pointerPressed && e.detail !== 0) { pointerPressed = false; return; }
+                toggleMic();
+            });
+            // Typing takes over from the mic.
+            input.addEventListener('input', cancelListening);
+        }
+        // Some browsers keep talking (or listening) after the page is left or reloaded.
+        function silence() { stopSpeaking(); cancelListening(); }
+        if (global.addEventListener) global.addEventListener('pagehide', silence);
+        // The mic must not stay on behind another tab.
+        function onVisibility() { if (document.hidden) cancelListening(); }
+        if (document.addEventListener) document.addEventListener('visibilitychange', onVisibility);
         // Esc closes the panel; the listener is on the shadow root so it only fires while focus is inside the widget.
         root.addEventListener('keydown', function (e) {
             if (e.key === 'Escape' && isOpen()) { close(); launcher.focus(); }
         });
 
         document.body.appendChild(host);
-        state = { host: host, open: open, close: close, setTheme: setTheme };
+        state = {
+            host: host, open: open, close: close, setTheme: setTheme,
+            dispose: function () {
+                silence();
+                speechOn = false; // a reply still on its way must not start talking
+                if (global.removeEventListener) global.removeEventListener('pagehide', silence);
+                if (document.removeEventListener) document.removeEventListener('visibilitychange', onVisibility);
+            }
+        };
     }
 
     function destroy() {
         if (!state) return;
+        state.dispose();
         if (state.host.parentNode) state.host.parentNode.removeChild(state.host);
         state = null;
     }

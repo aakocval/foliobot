@@ -50,7 +50,7 @@
             fetch('profile.example.json')
                 .then(function (res) { return res.json(); })
                 .then(function (profile) {
-                    FolioBot.init(FolioBot.fromProfile(profile));
+                    FolioBot.init(FolioBot.fromProfile(profile, { followUps: true, readAloud: true, voiceInput: true }));
                     // Add #open to the URL to start with the chat open (handy for screenshots).
                     if (location.hash === '#open') FolioBot.open();
                 })

@@ -35,6 +35,8 @@ The page must be served over HTTP, because browsers block `fetch` on `file://`. 
 
 ## Customize
 
+**Follow-ups and voice.** Pass `followUps: true` to keep offering unasked questions, `readAloud: true` to add a speaker button that uses the browser's own voice ([details](widget/README.md#read-aloud)), and `voiceInput: true` to add a mic button ([details](widget/README.md#voice-input)).
+
 **Opening message.** The header, greeting and suggested questions come from the `bot` block of `profile.json`. Set `"greeting": ""` to open on the suggestions alone. Every suggestion needs an answer in your profile ([details](widget/README.md#customize-the-opening-message)).
 
 ```json
