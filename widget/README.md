@@ -151,7 +151,7 @@ With `voiceInput: true` a mic button appears next to the input. It uses the brow
 
 - The mic starts only when the visitor presses it, and the browser asks for permission.
 - Hold it to listen until release, or tap it to leave it on. A tapped mic stops after 4 seconds of quiet. The keyboard (Enter or Space) works like a tap.
-- What is heard goes into the input box. Nothing is sent until the visitor presses Send, so a misheard word can be fixed.
+- What is heard goes into the input box. Nothing is sent until the visitor presses the send button or Enter, so a misheard word can be fixed.
 - The mic also switches off on a second tap, send, typing, closing the chat, hiding the tab, or after 20 seconds.
 - The widget does not record or store audio. **Some browsers send it to their own online speech service**, and the chat says so while listening. If your site has a privacy notice, mention it there.
 - The button is not shown in browsers without speech recognition, such as Firefox. It needs HTTPS or `localhost`.
@@ -177,7 +177,7 @@ FolioBot.init({
 
 You only need two colours. Borders, message bubbles, the input and muted text are tints of `text`, so they follow automatically. Pick a `text` colour with enough contrast against `background`.
 
-**Hover and focus colour.** By default it matches the theme: hovering the launcher or the send button brightens it to the theme's text colour (near-white in dark, near-black in light, your `text` in custom). To use a brand colour instead:
+**Hover and focus colour.** By default it matches the theme: hovering the launcher or the mic brightens it to the theme's text colour (near-white in dark, near-black in light, your `text` in custom), and the send button is a circle filled with that colour once the visitor has typed something. To use a brand colour instead:
 
 | You set | Hover colour |
 | --- | --- |

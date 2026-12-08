@@ -99,7 +99,7 @@
         // Two-tone focus ring (white inside, dark outside) so it is visible on light and dark host pages.
         '.fb-launcher:focus-visible { outline: none; color: ' + ACCENT + '; }',
         '.fb-launcher:focus-visible::before { border-color: ' + ACCENT + '; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1d1d1f; }',
-        '.fb-btn:focus-visible, .fb-chip:focus-visible, .fb-input:focus-visible, .fb-mic:focus-visible, .fb-send:focus-visible { outline: 2px solid var(--_fg); outline-offset: 2px; }',
+        '.fb-btn:focus-visible, .fb-chip:focus-visible, .fb-mic:focus-visible, .fb-send:focus-visible { outline: 2px solid var(--_fg); outline-offset: 2px; }',
 
         '.fb-panel { position: fixed; width: 320px; max-width: calc(100vw - 32px); display: flex; flex-direction: column; background: var(--_bg); border: 1px solid ' + tint(12) + '; border-radius: 12px; box-shadow: 0 8px 24px var(--_t-shadow); overflow: hidden; opacity: 0; transform: translateY(8px); pointer-events: none; visibility: hidden; transition: opacity .15s ease, transform .15s ease, visibility 0s linear .15s; }',
         '.fb-panel.is-open { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition-delay: 0s; }',
@@ -130,20 +130,26 @@
         '.fb-chip { border: 0; background: transparent; padding: 3px 0; color: ' + tint(72) + '; font: inherit; font-size: 13px; text-align: left; text-decoration: underline; text-decoration-color: ' + tint(30) + '; text-underline-offset: 3px; cursor: var(--fb-cursor, pointer); transition: color .2s ease; }',
         '.fb-chip:hover { color: var(--_fg); text-decoration-color: var(--_fg); }',
 
-        '.fb-form { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid ' + tint(8) + '; }',
-        '.fb-input { flex: 1; min-width: 0; border: 1px solid ' + tint(18) + '; background: ' + tint(5) + '; color: var(--_fg); font: inherit; padding: 8px 10px; border-radius: 8px; cursor: var(--fb-cursor, text); }',
+        // Composer: one rounded box holding a borderless input and round icon buttons. The box,
+        // not the input, shows focus, so the ring follows the rounded shape.
+        '.fb-form { display: flex; align-items: center; gap: 2px; margin: 2px 10px 10px; padding: 4px 4px 4px 14px; border: 1px solid ' + tint(16) + '; border-radius: 22px; background: ' + tint(4) + '; transition: border-color .2s ease; }',
+        '.fb-form:focus-within { border-color: ' + tint(50) + '; }',
+        '.fb-input { flex: 1; min-width: 0; height: 34px; border: 0; padding: 0; background: transparent; color: var(--_fg); font: inherit; outline: none; cursor: var(--fb-cursor, text); }',
         '.fb-input::placeholder { color: ' + tint(50) + '; }',
-        // iOS Safari zooms the page when a focused input has text smaller than 16px.
-        '@media (pointer: coarse) { .fb-input { font-size: 16px; } }',
-        '.fb-send { border: 1px solid ' + tint(25) + '; background: transparent; color: ' + tint(85) + '; font: inherit; font-size: 13px; padding: 0 12px; border-radius: 8px; cursor: var(--fb-cursor, pointer); transition: border-color .2s ease, color .2s ease; }',
-        '.fb-send:hover:not([aria-disabled="true"]) { color: var(--_fg); border-color: ' + ACCENT + '; }',
-        '.fb-send[aria-disabled="true"] { opacity: .5; }',
-        '.fb-mic { flex: none; width: 36px; padding: 0; border: 1px solid ' + tint(25) + '; border-radius: 8px; background: transparent; color: ' + tint(85) + '; display: flex; align-items: center; justify-content: center; cursor: var(--fb-cursor, pointer); }',
+        '.fb-mic, .fb-send { flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: ' + tint(60) + '; display: flex; align-items: center; justify-content: center; cursor: var(--fb-cursor, pointer); transition: color .2s ease, background-color .2s ease; }',
+        '.fb-mic svg, .fb-send svg { width: 18px; height: 18px; pointer-events: none; }',
         '.fb-mic { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }',
-        '.fb-mic svg { width: 16px; height: 16px; pointer-events: none; }',
-        '.fb-mic:hover:not([aria-disabled="true"]) { color: var(--_fg); border-color: ' + ACCENT + '; }',
-        '.fb-mic[aria-pressed="true"] { color: var(--_fg); border-color: ' + ACCENT + '; background: ' + tint(16) + '; }',
-        '.fb-mic[aria-disabled="true"] { opacity: .5; }',
+        '.fb-mic:hover:not([aria-disabled="true"]) { color: ' + ACCENT + '; background: ' + tint(8) + '; }',
+        '.fb-mic[aria-pressed="true"] { color: var(--_fg); background: ' + tint(14) + '; }',
+        // Send is a filled circle once there is text, and a quiet icon while the box is empty.
+        '.fb-send { background: var(--_fg); color: var(--_bg); }',
+        '.fb-send:hover:not([aria-disabled="true"]) { background: ' + ACCENT + '; }',
+        '.fb-input:placeholder-shown ~ .fb-send { background: transparent; color: ' + tint(35) + '; }',
+        '.fb-input:placeholder-shown ~ .fb-send:hover:not([aria-disabled="true"]) { background: ' + tint(8) + '; color: ' + tint(60) + '; }',
+        '.fb-mic[aria-disabled="true"], .fb-send[aria-disabled="true"] { opacity: .5; }',
+        // Bigger touch targets on touch screens. iOS Safari zooms the page when a focused input
+        // has text smaller than 16px.
+        '@media (pointer: coarse) { .fb-input { height: 40px; font-size: 16px; } .fb-mic, .fb-send { width: 40px; height: 40px; } }',
         // Voice input status. It stays in the page while empty so screen readers hear changes.
         '.fb-note { margin: 0; font-size: 12px; color: ' + tint(65) + '; }',
         '.fb-note:not(:empty) { padding: 8px 14px 0; }',
@@ -160,6 +166,7 @@
     var ICON_SOUND_OFF = ['M11 5L6 9H3v6h3l5 4z', 'M16 9l5 6M21 9l-5 6'];
     var ICON_SOUND_ON = ['M11 5L6 9H3v6h3l5 4z', 'M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13'];
 
+    var ICON_SEND = ['M12 19V5M6 11l6-6 6 6'];
     var ICON_MIC = ['M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z', 'M5 11a7 7 0 0 0 14 0M12 18v3'];
 
     var LISTEN_LIMIT = 20000; // ms; the mic is never left on longer than this
@@ -416,8 +423,8 @@
             maxlength: String(cfg.maxLength),
             autocomplete: 'off'
         });
-        var send = el('button', 'fb-send', { type: 'submit' });
-        send.textContent = 'Send';
+        var send = el('button', 'fb-send', { type: 'submit', 'aria-label': 'Send', title: 'Send' });
+        setIcon(send, ICON_SEND);
         form.appendChild(input);
         // Offered only where the browser can recognise speech (Firefox, for one, cannot).
         var Recognition = global.SpeechRecognition || global.webkitSpeechRecognition;
